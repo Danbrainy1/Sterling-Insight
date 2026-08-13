@@ -91,6 +91,32 @@ export interface TeamChatMsg {
   timestamp: string;
 }
 
+export interface UserAccount {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  institution?: string;
+  avatar?: string;
+  bio?: string;
+  isAdmin: boolean;
+  joinedDate: string;
+  savedItemIds: string[];
+  bookedConsultationIds: string[];
+  enrolledCourseIds: string[];
+  status: "active" | "suspended" | "pending";
+}
+
+export interface UserActivity {
+  id: string;
+  type: "publication_bought" | "consultation_booked" | "course_enrolled" | "ai_scan_run" | "asset_published";
+  title: string;
+  timestamp: string;
+  status: "completed" | "in_progress" | "pending";
+}
+
+export type AuthModalMode = "login" | "register" | "admin_login";
+
 export type UserRole =
   | "Visitor"
   | "Student"
@@ -102,3 +128,4 @@ export type UserRole =
   | "Instructor"
   | "Institution"
   | "Super Admin";
+

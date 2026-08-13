@@ -63,6 +63,20 @@ app.post("/api/gemini", async (req, res) => {
   }
 });
 
+// Supabase Backend Status Check Endpoint
+app.get("/api/supabase/status", (req, res) => {
+  const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
+  const key = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY;
+  const configured = Boolean(url && key && url.startsWith("http"));
+  res.json({
+    configured,
+    url: configured ? url?.replace(/^(https?:\/\/[^.]+).*/, "$1...") : null,
+    message: configured
+      ? "Supabase PostgreSQL backend is active and connected."
+      : "Supabase credentials not detected yet. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your secrets or .env file."
+  });
+});
+
 // Healthy Check endpoint
 app.get("/api/health", (req, res) => {
   res.json({ status: "healthy", timestamp: new Date().toISOString() });

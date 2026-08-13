@@ -15,8 +15,10 @@ import {
   Zap,
   ShieldCheck,
   Flame,
-  Activity
+  Activity,
+  Database
 } from "lucide-react";
+import { getSupabaseClient } from "../lib/supabase";
 
 interface Message {
   id: string;
@@ -228,6 +230,19 @@ export default function AIEcosystem({ theme = "dark", searchQuery = "" }: AIEcos
         ...prev,
         [selectedAgent]: [...prev[selectedAgent], aiMsg]
       }));
+
+      // Async sync with Supabase chat logs if configured
+      const client = getSupabaseClient();
+      if (client) {
+        try {
+          await client.from('ai_chat_logs').insert([
+            { agent_id: selectedAgent, sender_role: 'user', content: textToSend },
+            { agent_id: selectedAgent, sender_role: 'assistant', content: aiMsg.text }
+          ]);
+        } catch (dbErr) {
+          console.warn('Supabase chat log notice:', dbErr);
+        }
+      }
     } catch (err: any) {
       console.error(err);
       setErrorMsg(err.message || "An unexpected connection error occurred.");

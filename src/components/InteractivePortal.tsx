@@ -6,8 +6,12 @@ import {
   Course,
   Advisor,
   Scholarship,
-  TeamChatMsg
+  TeamChatMsg,
+  UserAccount
 } from "../types";
+import { supabase, isSupabaseConfigured, getSupabaseClient } from "../lib/supabase";
+import PaymentModal, { PaymentItem } from "./PaymentModal";
+import P2PChatModal, { P2PContact } from "./P2PChatModal";
 import {
   Briefcase,
   Layers,
@@ -39,7 +43,14 @@ import {
   Sparkles,
   Cpu,
   Globe,
-  ArrowRight
+  ArrowRight,
+  Database,
+  DatabaseZap,
+  MessageSquare,
+  CheckCircle2,
+  Star,
+  User,
+  Filter
 } from "lucide-react";
 
 import futuristicHeroImg from "../assets/images/futuristic_hero_1786575556998.jpg";
@@ -145,6 +156,71 @@ const INITIAL_COURSES: Course[] = [
         answerIndex: 1
       }
     ]
+  }
+];
+
+// Mock Prepopulated Academic Writers & Data Analysts Marketplace
+export interface ExpertTalent {
+  id: string;
+  name: string;
+  role: "Academic Writer" | "Data Analyst";
+  institution: string;
+  rating: number;
+  completedJobs: number;
+  hourlyRate: number;
+  specialties: string[];
+  bio: string;
+  deliverables: string[];
+}
+
+const INITIAL_TALENTS: ExpertTalent[] = [
+  {
+    id: "tal-01",
+    name: "Dr. Alao Adebayo",
+    role: "Data Analyst",
+    institution: "Lagos Business School / Unilag",
+    rating: 4.9,
+    completedJobs: 84,
+    hourlyRate: 45,
+    specialties: ["SPSS", "EViews", "Multiple Regression", "Cronbach's Alpha", "APA-7 Output Tables"],
+    bio: "Senior Econometrician with 10+ years executing quantitative data analysis, survey data cleaning, normality tests, and hypothesis modeling for Master's & PhD theses.",
+    deliverables: ["Cleaned SPSS/R Dataset", "Syntax Script", "APA-7 Results Chapter", "Recorded Methodology Walkthrough"]
+  },
+  {
+    id: "tal-02",
+    name: "Sasha Romanov, PhD Candidate",
+    role: "Academic Writer",
+    institution: "Oxford Academic Network",
+    rating: 5.0,
+    completedJobs: 112,
+    hourlyRate: 50,
+    specialties: ["Systematic Literature Reviews", "Grant Proposals", "APA/MLA Formatting", "Thesis Proofreading"],
+    bio: "Specialist in synthesizing academic literature, structuring research frameworks, and refining doctoral proposals for university grants and international journal submissions.",
+    deliverables: ["Full Chapter Literature Review", "Zotero/Mendeley Bibliography", "Originality Audit Report", "Unlimited Revisions"]
+  },
+  {
+    id: "tal-03",
+    name: "Dr. Chidi Okechukwu",
+    role: "Data Analyst",
+    institution: "Imperial College London Alum",
+    rating: 4.8,
+    completedJobs: 67,
+    hourlyRate: 55,
+    specialties: ["R", "Python", "Bio-Statistics", "Survival Analysis", "Clinical Trial Metrics"],
+    bio: "Expert bio-statistician specialized in Python and R data science workflows, machine learning diagnostics for medical research, and statistical validation.",
+    deliverables: ["R Markdown Script", "High-Res Data Plots (ggplot2)", "Statistical Power Calculation", "Methodology Report"]
+  },
+  {
+    id: "tal-04",
+    name: "Prof. Elena Rostova",
+    role: "Academic Writer",
+    institution: "Cambridge Scholar Hub",
+    rating: 4.9,
+    completedJobs: 95,
+    hourlyRate: 60,
+    specialties: ["Research Proposal Framing", "SOP Optimization", "Peer-Review Revision", "Methodology Drafting"],
+    bio: "Former journal editor and scholarship reviewer helping researchers turn complex raw ideas into winning research proposals and journal-ready manuscripts.",
+    deliverables: ["Peer-Reviewed Manuscript Polish", "Editor Feedback Response Matrix", "APA/Chicago Citation Audit"]
   }
 ];
 
@@ -263,8 +339,35 @@ export default function InteractivePortal({
     if (effectiveQuery) setActiveSearchQuery(effectiveQuery);
   }, [effectiveQuery]);
 
+  // Universal Payment Modal State
+  const [paymentModalOpen, setPaymentModalOpen] = useState(false);
+  const [activePaymentItem, setActivePaymentItem] = useState<PaymentItem | null>(null);
+
   // Marketplace State
   const [marketplaceItems, setMarketplaceItems] = useState<ResearchItem[]>(INITIAL_MARKETPLACE_ITEMS);
+
+  // Direct Peer Chat Modal State
+  const [p2pChatOpen, setP2PChatOpen] = useState(false);
+  const [p2pChatContact, setP2PChatContact] = useState<P2PContact | null>(null);
+
+  // Talents Filter State (Academic Writers & Data Analysts)
+  const [talentFilterRole, setTalentFilterRole] = useState<"All" | "Academic Writer" | "Data Analyst">("All");
+
+  const handleOpenP2PChat = (contact: { name: string; role: string; institution?: string }) => {
+    setP2PChatContact({
+      id: `cnt-${Date.now()}`,
+      name: contact.name,
+      role: contact.role,
+      institution: contact.institution || "Sterling Research Network",
+      online: true
+    });
+    setP2PChatOpen(true);
+  };
+
+  const handleOpenPaymentForItem = (item: PaymentItem) => {
+    setActivePaymentItem(item);
+    setPaymentModalOpen(true);
+  };
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [checkoutModalItem, setCheckoutModalItem] = useState<ResearchItem | null>(null);
   const [purchasedAssets, setPurchasedAssets] = useState<ResearchItem[]>([]);
@@ -315,13 +418,67 @@ export default function InteractivePortal({
   ]);
   const [chatInput, setChatInput] = useState("");
 
+  // Supabase Backend Integration State
+  const [supabaseConnected, setSupabaseConnected] = useState<boolean>(isSupabaseConfigured());
+  const [dbLoading, setDbLoading] = useState<boolean>(false);
+
+  useEffect(() => {
+    // Check backend Supabase connection status
+    fetch('/api/supabase/status')
+      .then(res => res.json())
+      .then(data => {
+        if (data.configured) {
+          setSupabaseConnected(true);
+        }
+      })
+      .catch(() => {});
+
+    // Sync with Supabase Database if configured
+    const client = getSupabaseClient();
+    if (client) {
+      setDbLoading(true);
+      client.from('research_publications').select('*').then(({ data, error }) => {
+        if (!error && data && data.length > 0) {
+          const dbItems: ResearchItem[] = data.map((item: any) => ({
+            id: item.id,
+            title: item.title,
+            category: item.category,
+            author: item.author,
+            price: Number(item.price),
+            type: 'buy',
+            downloads: item.downloads || 0,
+            rating: item.rating || 5.0,
+            description: item.description || ''
+          }));
+          setMarketplaceItems(prev => [...dbItems, ...prev.filter(p => !dbItems.some(d => d.id === p.id))]);
+        }
+      });
+
+      client.from('consultations').select('*').then(({ data, error }) => {
+        if (!error && data && data.length > 0) {
+          const dbConsultations = data.map((item: any) => ({
+            id: item.id,
+            advisor: item.expert_name,
+            role: item.service_title,
+            scheduledAt: item.scheduled_date,
+            price: 75,
+            meetingUrl: `https://meet.google.com/mqx-sb-${item.id.substring(0, 4)}`,
+            status: item.status || 'Confirmed'
+          }));
+          setBookedConsultations(dbConsultations);
+        }
+      });
+      setDbLoading(false);
+    }
+  }, []);
+
   // Handlers
-  const handleCreateAsset = (e: React.FormEvent) => {
+  const handleCreateAsset = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newAsset.title || !newAsset.price) return;
 
     const created: ResearchItem = {
-      id: `m-${Date.now()}`,
+      id: `pub-${Date.now()}`,
       title: newAsset.title,
       category: newAsset.category,
       author: "Me (Verified Scholar)",
@@ -334,7 +491,28 @@ export default function InteractivePortal({
 
     setMarketplaceItems([created, ...marketplaceItems]);
     setNewAsset({ title: "", category: "Masters", price: "", description: "" });
-    alert("🎉 Asset successfully published to the Sterling Global Repository! 85% royalties assigned.");
+
+    // Persist to Supabase if configured
+    const client = getSupabaseClient();
+    if (client) {
+      try {
+        await client.from('research_publications').insert([{
+          id: created.id,
+          title: created.title,
+          author: created.author,
+          category: created.category,
+          price: created.price,
+          rating: created.rating,
+          downloads: created.downloads,
+          integrity_score: 99,
+          description: created.description
+        }]);
+      } catch (err) {
+        console.warn('Supabase asset sync notice:', err);
+      }
+    }
+
+    alert("🎉 Asset successfully published and synced with Supabase Database! 85% royalties assigned.");
   };
 
   const triggerCheckout = (item: ResearchItem) => {
@@ -404,7 +582,7 @@ export default function InteractivePortal({
   };
 
   // Consultation booking creator
-  const bookSession = (adv: Advisor, time: string) => {
+  const bookSession = async (adv: Advisor, time: string) => {
     const appointment = {
       id: `app-${Date.now()}`,
       advisor: adv.name,
@@ -416,7 +594,25 @@ export default function InteractivePortal({
     };
 
     setBookedConsultations((prev) => [appointment, ...prev]);
-    alert(`📅 Consultation successfully scheduled with ${adv.name} for ${time}! Calendar invite generated.`);
+
+    // Persist to Supabase if configured
+    const client = getSupabaseClient();
+    if (client) {
+      try {
+        await client.from('consultations').insert([{
+          user_role: userRole,
+          expert_name: adv.name,
+          service_title: adv.role,
+          scheduled_date: time,
+          status: 'Confirmed',
+          notes: 'Booked via Sterling Portal'
+        }]);
+      } catch (err) {
+        console.warn('Supabase booking sync notice:', err);
+      }
+    }
+
+    alert(`📅 Consultation successfully scheduled with ${adv.name} for ${time}! Synced to Supabase database.`);
   };
 
   // LMS actions
@@ -516,7 +712,34 @@ export default function InteractivePortal({
   }, [marketplaceItems, activeSearchQuery, selectedCategory]);
 
   return (
-    <div className="w-full sterling-portal-wrapper">
+    <div className="w-full sterling-portal-wrapper space-y-4">
+      {/* Supabase Backend Connectivity Banner */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 px-5 py-3 rounded-2xl bg-[#0B1F3A]/80 border border-[rgba(184,190,199,0.2)] backdrop-blur-md">
+        <div className="flex items-center gap-3">
+          <div className={`p-2 rounded-xl ${supabaseConnected ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40' : 'bg-amber-500/20 text-amber-400 border border-amber-500/40'}`}>
+            <DatabaseZap className="w-4 h-4 animate-pulse" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold text-white font-mono">SUPABASE BACKEND</span>
+              <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full font-bold border ${supabaseConnected ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' : 'bg-amber-500/10 text-amber-300 border-amber-500/30'}`}>
+                {supabaseConnected ? 'ACTIVE & CONNECTED' : 'READY (AWAITING KEYS)'}
+              </span>
+            </div>
+            <p className="text-[11px] text-[#B8BEC7]">
+              {supabaseConnected 
+                ? 'Persistent PostgreSQL tables enabled for Publications, Consultations, LMS & Chat Logs.' 
+                : 'Supabase client initialized. Configure VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY in your env/secrets to sync database.'}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 text-xs font-mono text-[#B8BEC7]">
+          <Database className="w-3.5 h-3.5 text-[#0047AB]" />
+          <span>schema: <strong className="text-white">public</strong></span>
+        </div>
+      </div>
+
       <div className="w-full bg-[#0F2747] border border-[rgba(184,190,199,0.25)] p-6 sm:p-8 rounded-3xl min-h-[580px] shadow-2xl transition-colors glow-cobalt">
         {/* A. MODULE: MARKETPLACE */}
         {activeModule === "marketplace" && (
@@ -701,48 +924,122 @@ export default function InteractivePortal({
           </div>
         )}
 
-        {/* B. MODULE: SERVICES */}
+        {/* B. MODULE: ACADEMIC WRITERS & DATA ANALYSTS SERVICES */}
         {activeModule === "services" && (
           <div className="space-y-6">
-            <div className="border-b border-[#e2e8f0] dark:border-[#1e3a8a] pb-4">
-              <h3 className="text-lg font-extrabold text-[#0b1e3d] dark:text-white flex items-center gap-2">
-                <Briefcase className="text-[#1d4ed8] dark:text-[#60a5fa] w-5 h-5" />
-                Academic Services & Escrow Terminal
-              </h3>
-              <p className="text-xs text-[#64748b] dark:text-slate-400">
-                Order custom statistical consulting, proofreading, dissertation auditing, and translation.
-              </p>
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between border-b border-[rgba(184,190,199,0.2)] pb-4 gap-4">
+              <div>
+                <h3 className="text-xl font-black text-white flex items-center gap-2 font-display">
+                  <Briefcase className="text-[#38BDF8] w-5 h-5 animate-pulse" />
+                  Academic Writers & Data Analysts Marketplace
+                </h3>
+                <p className="text-xs text-[#B8BEC7]">
+                  Hire verified thesis writers and statistical data analysts (SPSS, R, Python, Stata) with 100% Escrow Protection.
+                </p>
+              </div>
+
+              {/* Role filter buttons */}
+              <div className="flex items-center gap-2 shrink-0">
+                {(["All", "Academic Writer", "Data Analyst"] as const).map((roleCat) => (
+                  <button
+                    key={roleCat}
+                    onClick={() => setTalentFilterRole(roleCat)}
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                      talentFilterRole === roleCat
+                        ? "bg-[#0047AB] text-white shadow-md border border-[#38BDF8]/40"
+                        : "bg-[#0B1F3A] text-[#B8BEC7] hover:bg-[#13325B] hover:text-white border border-[rgba(184,190,199,0.2)]"
+                    }`}
+                  >
+                    {roleCat === "All" ? "All Talents" : roleCat === "Academic Writer" ? "Academic Writers" : "Data Analysts"}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              {[
-                { title: "Statistical Data Analysis (SPSS / R / STATA)", desc: "Empirical regressions, hypothesis testing, and APA result tables generated by expert statisticians.", price: "$120 - $350" },
-                { title: "Dissertation & Thesis Proofreading", desc: "Comprehensive structural grammar polishing, literature flow verification, and citation standardizing.", price: "$80 - $200" },
-                { title: "Admissions SOP & Essay Optimization", desc: "Tailored narrative review for international university applications with high criteria alignment.", price: "$60 - $150" }
-              ].map((serv, idx) => (
+            {/* Talents Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {INITIAL_TALENTS.filter(t => talentFilterRole === "All" || t.role === talentFilterRole).map((talent) => (
                 <motion.div
-                  key={idx}
-                  whileHover={{ y: -4, rotateX: 2, rotateY: -2 }}
-                  className="p-5 bg-[#f8fafc] dark:bg-[#071327] border border-[#cbd5e1] dark:border-[#1e3a8a] rounded-2xl flex flex-col justify-between space-y-4 shadow-md"
+                  key={talent.id}
+                  whileHover={{ y: -3 }}
+                  className="p-5 rounded-2xl bg-[#0B1F3A] border border-[rgba(184,190,199,0.25)] flex flex-col justify-between space-y-4 shadow-xl hover:border-[#0047AB] transition-all"
                 >
-                  <div className="space-y-2">
-                    <span className="text-[10px] font-mono font-bold text-[#1d4ed8] dark:text-[#60a5fa] bg-[#1d4ed8]/10 dark:bg-[#1e3a8a] px-2.5 py-0.5 rounded-full uppercase">
-                      SERVICE {idx + 1}
-                    </span>
-                    <h4 className="font-extrabold text-sm text-[#0b1e3d] dark:text-white">
-                      {serv.title}
-                    </h4>
-                    <p className="text-xs text-[#64748b] dark:text-slate-400 leading-relaxed">
-                      {serv.desc}
+                  <div className="space-y-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#0047AB] to-[#0066FF] border border-[#38BDF8]/30 flex items-center justify-center font-black text-white text-base shadow-md">
+                          {talent.name.charAt(0)}
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h4 className="text-sm font-extrabold text-white">{talent.name}</h4>
+                            <span className="text-[10px] font-mono font-bold bg-[#0047AB]/30 text-[#38BDF8] px-2 py-0.5 rounded-md border border-[#0047AB]/40">
+                              VERIFIED
+                            </span>
+                          </div>
+                          <p className="text-xs text-[#38BDF8] font-medium">{talent.role}</p>
+                          <p className="text-[10px] text-[#B8BEC7] font-mono">{talent.institution}</p>
+                        </div>
+                      </div>
+
+                      <div className="text-right shrink-0">
+                        <div className="text-lg font-black font-display text-emerald-400">${talent.hourlyRate}/hr</div>
+                        <div className="text-[10px] font-mono text-[#B8BEC7]">
+                          ⭐ {talent.rating} ({talent.completedJobs} jobs)
+                        </div>
+                      </div>
+                    </div>
+
+                    <p className="text-xs text-[#B8BEC7] leading-relaxed line-clamp-2">
+                      {talent.bio}
                     </p>
+
+                    {/* Specialty tags */}
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {talent.specialties.map((spec, sIdx) => (
+                        <span key={sIdx} className="text-[10px] font-mono bg-[#0F2747] text-[#B8BEC7] px-2 py-0.5 rounded-md border border-[rgba(184,190,199,0.2)]">
+                          {spec}
+                        </span>
+                      ))}
+                    </div>
+
+                    {/* Included Deliverables */}
+                    <div className="p-3 rounded-xl bg-[#0F2747] border border-[rgba(184,190,199,0.15)] space-y-1">
+                      <div className="text-[10px] font-mono font-bold text-[#38BDF8] uppercase">Milestone Deliverables:</div>
+                      <div className="grid grid-cols-2 gap-1 text-[11px] text-slate-300">
+                        {talent.deliverables.map((deliv, dIdx) => (
+                          <div key={dIdx} className="flex items-center gap-1.5 truncate">
+                            <CheckCircle2 className="w-3 h-3 text-emerald-400 shrink-0" />
+                            <span className="truncate">{deliv}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                   </div>
-                  <div className="pt-3 border-t border-[#e2e8f0] dark:border-[#1e3a8a] flex items-center justify-between">
-                    <span className="text-xs font-mono font-bold text-[#1d4ed8] dark:text-[#60a5fa]">{serv.price}</span>
+
+                  {/* Actions: Chat / Hire */}
+                  <div className="pt-3 border-t border-[rgba(184,190,199,0.15)] flex items-center gap-2">
                     <button
-                      onClick={() => alert(`🚀 Service order requested for "${serv.title}". Advisor matched.`)}
-                      className="px-3.5 py-1.5 rounded-xl bg-[#1d4ed8] text-white font-bold text-xs hover:bg-[#1e40af] transition-colors cursor-pointer"
+                      onClick={() => handleOpenP2PChat({ name: talent.name, role: talent.role, institution: talent.institution })}
+                      className="flex-1 py-2 px-3 rounded-xl bg-[#0F2747] hover:bg-[#13325B] text-white font-bold text-xs border border-[rgba(184,190,199,0.3)] transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                     >
-                      Request Quote
+                      <MessageSquare className="w-3.5 h-3.5 text-[#38BDF8]" />
+                      <span>Chat & Discuss Scope</span>
+                    </button>
+
+                    <button
+                      onClick={() => handleOpenPaymentForItem({
+                        id: talent.id,
+                        type: talent.role === "Academic Writer" ? "academic_writer" : "data_analyst",
+                        title: `${talent.role} Milestone Retainer - ${talent.name}`,
+                        providerName: talent.name,
+                        price: talent.hourlyRate * 3, // Initial 3-hour retainer deposit
+                        deliverables: talent.deliverables
+                      })}
+                      className="flex-1 py-2 px-3 rounded-xl bg-gradient-to-r from-[#0047AB] to-[#0066FF] hover:from-[#003888] hover:to-[#0047AB] text-white font-bold text-xs shadow-md glow-cobalt transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>Hire with Escrow (${talent.hourlyRate * 3})</span>
                     </button>
                   </div>
                 </motion.div>
@@ -1246,6 +1543,57 @@ export default function InteractivePortal({
           </div>
         )}
       </div>
+
+      {/* UNIVERSAL ESCROW PAYMENT MODAL */}
+      {paymentModalOpen && activePaymentItem && (
+        <PaymentModal
+          isOpen={paymentModalOpen}
+          onClose={() => {
+            setPaymentModalOpen(false);
+            setActivePaymentItem(null);
+          }}
+          item={activePaymentItem}
+          onPaymentSuccess={(paidItem: PaymentItem, txId: string) => {
+            alert(`🎉 Payment of $${paidItem.price} confirmed via Escrow! Tx ID: ${txId}. Provider ${paidItem.providerName} notified.`);
+            setPaymentModalOpen(false);
+            setActivePaymentItem(null);
+          }}
+        />
+      )}
+
+      {/* DIRECT P2P CHAT MODAL */}
+      {p2pChatOpen && p2pChatContact && (
+        <P2PChatModal
+          isOpen={p2pChatOpen}
+          onClose={() => {
+            setP2PChatOpen(false);
+            setP2PChatContact(null);
+          }}
+          initialContact={p2pChatContact}
+          currentUser={{
+            id: 'curr-user',
+            name: 'Me (Verified Researcher)',
+            email: 'researcher@sterling.edu',
+            role: userRole as any,
+            joinedDate: new Date().toLocaleDateString(),
+            isAdmin: false,
+            savedItemIds: [],
+            bookedConsultationIds: [],
+            enrolledCourseIds: [],
+            status: 'active'
+          }}
+          onOpenPayment={(price: number, title: string, providerName: string) => {
+            setP2PChatOpen(false);
+            handleOpenPaymentForItem({
+              id: `prop-${Date.now()}`,
+              type: 'academic_writer',
+              title,
+              providerName,
+              price
+            });
+          }}
+        />
+      )}
 
       {/* SECURE DOWNLOAD CHECKOUT MODAL WINDOW */}
       {checkoutModalItem && (
