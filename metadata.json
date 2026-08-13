@@ -1,0 +1,6 @@
+{
+  "name": "Sterling Insight Limited",
+  "description": "An enterprise-grade Research, Education, Academic Consulting, Data Analytics, Admissions, Scholarship, Training, and Knowledge Marketplace SaaS platform serving students, researchers, and academic consultants globally.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

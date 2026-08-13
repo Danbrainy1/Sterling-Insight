@@ -1,0 +1,282 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Strict Primary Color System */
+  --color-deep-blue: #0B1F3A;
+  --color-deep-card: #0F2747;
+  --color-cobalt-blue: #0047AB;
+  --color-cobalt-hover: #003888;
+  --color-cobalt-glow: rgba(0, 71, 171, 0.4);
+  --color-silver-ash: #B8BEC7;
+  --color-silver-border: rgba(184, 190, 199, 0.25);
+  --color-pure-white: #FFFFFF;
+}
+
+/* Base Body Styles */
+html, body {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  background-color: #0B1F3A;
+  color: #FFFFFF;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+  scroll-behavior: smooth;
+}
+
+/* Accessible focus visible states */
+*:focus-visible {
+  outline: 2px solid #0047AB;
+  outline-offset: 2px;
+}
+
+/* Futuristic Cyber Grid Background */
+.futuristic-grid {
+  background-image: linear-gradient(to right, rgba(0, 71, 171, 0.08) 1px, transparent 1px),
+                    linear-gradient(to bottom, rgba(0, 71, 171, 0.08) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+/* Glowing Card & 3D Perspective Utilities */
+.perspective-1000 {
+  perspective: 1000px;
+}
+
+.perspective-2000 {
+  perspective: 2000px;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+}
+
+.glow-cobalt {
+  box-shadow: 0 0 25px -3px rgba(0, 71, 171, 0.45);
+}
+
+.glow-cobalt-lg {
+  box-shadow: 0 0 45px -5px rgba(0, 71, 171, 0.6);
+}
+
+/* Holographic Card Shimmer Effect */
+@keyframes shimmer3d {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.holographic-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.holographic-card::after {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: linear-gradient(
+    60deg,
+    transparent 30%,
+    rgba(0, 71, 171, 0.15) 50%,
+    transparent 70%
+  );
+  transform: rotate(30deg);
+  pointer-events: none;
+  animation: shimmer3d 7s infinite linear;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0B1F3A;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #0047AB;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #38BDF8;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+
+/* Glowing Pulse Keyframe */
+@keyframes cyberPulse {
+  0%, 100% {
+    opacity: 0.4;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.8;
+    transform: scale(1.03);
+  }
+}
+
+.animate-cyber-pulse {
+  animation: cyberPulse 4s infinite ease-in-out;
+}
+
+/* Glassmorphism panel */
+.glass-panel {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(226, 232, 240, 0.8);
+}
+
+.dark .glass-panel {
+  background: rgba(11, 30, 61, 0.85);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(30, 58, 138, 0.6);
+}
+
+/* Custom Scrollbar in Silver Ash and Deep Blue */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Light Theme (White, Deep Blue, Cobalt Blue, Silver Ash) */
+.theme-light {
+  background-color: #f8fafc;
+  color: #0b1e3d;
+
+  .sterling-portal-wrapper {
+    color: #0b1e3d;
+
+    & .bg-white {
+      background-color: #ffffff !important;
+      border-color: #e2e8f0 !important;
+      color: #0b1e3d !important;
+    }
+
+    & .border-slate-200, & .border-slate-100 {
+      border-color: #e2e8f0 !important;
+    }
+
+    /* Buttons and active controls using Cobalt Blue */
+    & .bg-blue-600 {
+      background-color: #1d4ed8 !important;
+      color: #ffffff !important;
+    }
+    & .bg-blue-600:hover, & .hover\:bg-blue-700:hover {
+      background-color: #1e40af !important;
+    }
+    & .text-blue-600, & .text-blue-700 {
+      color: #1d4ed8 !important;
+    }
+    & .bg-blue-50 {
+      background-color: #eff6ff !important;
+      border-color: #bfdbfe !important;
+      color: #1e40af !important;
+    }
+
+    /* Inputs in Silver Ash & White */
+    & input[type="text"], & select, & textarea {
+      background-color: #ffffff !important;
+      border-color: #cbd5e1 !important;
+      color: #0b1e3d !important;
+    }
+    & input::placeholder {
+      color: #94a3b8 !important;
+    }
+  }
+}
+
+/* Dark Theme (Deep Blue Canvas with White, Cobalt Blue, and Silver Ash accents) */
+.theme-dark {
+  color-scheme: dark;
+  background-color: #071327 !important;
+  color: #f8fafc !important;
+
+  header {
+    background-color: rgba(11, 30, 61, 0.95) !important;
+    border-color: #1e3a8a !important;
+  }
+
+  .sterling-portal-wrapper {
+    color: #f8fafc;
+
+    & .bg-white {
+      background-color: #0b1e3d !important;
+      border-color: #1e3a8a !important;
+      color: #f8fafc !important;
+    }
+    & .bg-slate-50 {
+      background-color: #071327 !important;
+      border-color: #1e3a8a !important;
+      color: #f8fafc !important;
+    }
+    & .bg-slate-100 {
+      background-color: #112a52 !important;
+      border-color: #1e3a8a !important;
+      color: #f8fafc !important;
+    }
+    & .border-slate-200, & .border-slate-100, & .border-slate-800 {
+      border-color: #1e3a8a !important;
+    }
+    & .text-slate-900, & .text-slate-800, & .text-slate-700 {
+      color: #ffffff !important;
+    }
+    & .text-slate-600, & .text-slate-500 {
+      color: #cbd5e1 !important;
+    }
+    & .text-slate-400 {
+      color: #94a3b8 !important;
+    }
+
+    & input[type="text"], & select, & textarea {
+      background-color: #071327 !important;
+      border-color: #334155 !important;
+      color: #ffffff !important;
+    }
+    & input::placeholder {
+      color: #94a3b8 !important;
+    }
+
+    & .bg-blue-600 {
+      background-color: #2563eb !important;
+      color: #ffffff !important;
+    }
+    & .text-blue-600, & .text-blue-700, & .text-blue-400 {
+      color: #60a5fa !important;
+    }
+  }
+}
